@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChange
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyModule } from '@ngx-formly/core';
 import { CommonModule } from '@angular/common';
-import { buildFormlyMatrixValidators, buildFormlySelectionValidators, buildFormlyScalarValidators, removeHiddenMatrixResponses } from 'formly-form-parser';
+import { buildFormlyMatrixValidators, buildFormlySelectionValidators, buildFormlyScalarValidators, removeHiddenMatrixResponses, isFormlyTimerNavigationBlocked } from 'formly-form-parser';
 import {
   DEFAULT_FORMLY_VIEWER_UI_DICTIONARIES,
   FormlyViewerUiMessagesDictionary,
@@ -18,7 +18,7 @@ import { getFormlyViewerRuntimeI18nConfig } from '../formly-types/formly-viewer-
         <formly-form [form]="form" [fields]="effectiveFields" [model]="model" [options]="options">
         </formly-form>
       </fieldset>
-      <button class="ffv-submit-button" type="submit" [disabled]="submitting" *ngIf="showSubmitButton && !hasStepperLayout">{{ submitLabel }}</button>
+      <button class="ffv-submit-button" type="submit" [disabled]="submitting || timerBlocksSubmit" *ngIf="showSubmitButton && !hasStepperLayout">{{ submitLabel }}</button>
     </form>
   `,
   imports: [
@@ -174,8 +174,12 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
     }
   }
 
+  get timerBlocksSubmit(): boolean {
+    return this.effectiveFields.some(field => isFormlyTimerNavigationBlocked(field, 'next'));
+  }
+
   onSubmit() {
-    if (this.submitting) return;
+    if (this.submitting || this.timerBlocksSubmit) return;
     this.form.markAllAsTouched();
     if (this.form.valid) {
       this.submitForm.emit(removeHiddenMatrixResponses(this.model, this.effectiveFields));
@@ -218,7 +222,7 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
     const cloned: FormlyFieldConfig = {
       ...field,
       type: typeName || field.type,
-      wrappers: this.resolveEffectiveWrappers(typeName, field.wrappers),
+      wrappers: this.resolveEffectiveWrappers(typeName, field.wrappers, !!field.props?.['questionTimer']),
       props,
       // JSON publications retain limits in props, not executable validator functions.
       validators: {
@@ -305,6 +309,15 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
   }
 
   private resolveEffectiveWrappers(
+    typeName: string,
+    wrappers: FormlyFieldConfig['wrappers'],
+    timed: boolean,
+  ): FormlyFieldConfig['wrappers'] {
+    const regular = this.resolveRendererWrappers(typeName, wrappers?.filter(wrapper => wrapper !== 'question-timer'));
+    return timed ? ['question-timer', ...(regular ?? [])] : regular;
+  }
+
+  private resolveRendererWrappers(
     typeName: string,
     wrappers: FormlyFieldConfig['wrappers'],
   ): FormlyFieldConfig['wrappers'] {

@@ -8,6 +8,7 @@ import { ViewerFormlyRankingType } from './viewer-formly-ranking.type';
 import { ViewerFormlyRepeatType } from './viewer-formly-repeat.type';
 import { ViewerFormlySelectInlineType } from './viewer-formly-select-inline.type';
 import { ViewerFormlyStepperType } from './viewer-formly-stepper.type';
+import { QuestionTimerWrapper } from './question-timer.wrapper';
 import { ViewerMaterialFormFieldWrapper } from './viewer-material-form-field.wrapper';
 
 /**
@@ -18,6 +19,7 @@ export function withFormlyViewerTypes(): ConfigOption {
   return {
     wrappers: [
       { name: 'viewer-form-field', component: ViewerMaterialFormFieldWrapper },
+      { name: 'question-timer', component: QuestionTimerWrapper },
     ],
     types: [
       { name: 'repeat', component: ViewerFormlyRepeatType },

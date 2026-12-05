@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, HostListener, inject, OnDestroy } from '@angular/core';
+import { isFormlyTimerNavigationBlocked, registerFormlyTimerAdvance } from 'formly-form-parser';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, ElementRef, HostListener, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FieldType, FieldTypeConfig, FormlyField, FormlyFieldConfig, FormlyFieldProps } from '@ngx-formly/core';
 import { MatButtonModule } from '@angular/material/button';
@@ -97,37 +98,39 @@ interface StepperProps extends FormlyFieldProps {
           <mat-step *ngFor="let step of visibleSteps; let i = index; trackBy: trackByStep"
             [label]="step.props?.label || (messages.stepLabel + ' ' + (i + 1))"
             [editable]="false">
-            <header *ngIf="props?.showGroupInfo" class="ffu-stepper-header">
-              <h3>{{ step.props?.label }}</h3>
-              <p *ngIf="step.props?.description">{{ step.props?.description }}</p>
-            </header>
+            <ng-container *ngIf="step === currentStep">
+              <header *ngIf="props?.showGroupInfo" class="ffu-stepper-header">
+                <h3>{{ step.props?.label }}</h3>
+                <p *ngIf="step.props?.description">{{ step.props?.description }}</p>
+              </header>
 
-            <div class="ffu-stepper-content">
-              <formly-field [field]="step"></formly-field>
-            </div>
+              <div class="ffu-stepper-content">
+                <formly-field [field]="step"></formly-field>
+              </div>
 
-            <footer class="ffu-stepper-actions">
-              <button mat-stroked-button type="button" (click)="previousStep()" [disabled]="!canGoPrevious">
-                {{ messages.previousLabel }}
-              </button>
+              <footer class="ffu-stepper-actions">
+                <button mat-stroked-button type="button" (click)="previousStep()" [disabled]="!canGoPrevious">
+                  {{ messages.previousLabel }}
+                </button>
 
-              <button mat-flat-button color="primary" type="button" *ngIf="canGoNext" (click)="nextStep()"
-                [disabled]="advancing || !isStepValid(currentStep)">
-                {{ messages.nextLabel }}
-              </button>
+                <button mat-flat-button color="primary" type="button" *ngIf="canGoNext" (click)="nextStep()"
+                  [disabled]="advancing || timerBlocksNext || !isStepValid(currentStep)">
+                  {{ messages.nextLabel }}
+                </button>
 
-              <button mat-flat-button color="primary" *ngIf="isLastStep" type="submit"
-                [disabled]="!isStepValid(currentStep)" (click)="onSubmitAttempt($event)">
-                {{ messages.submitLabel }}
-              </button>
-            </footer>
+                <button mat-flat-button color="primary" *ngIf="isLastStep" type="submit"
+                  [disabled]="timerBlocksNext || !isStepValid(currentStep)" (click)="onSubmitAttempt($event)">
+                  {{ messages.submitLabel }}
+                </button>
+              </footer>
 
-            <div class="ffu-stepper-validation" *ngIf="pendingValidationLabels.length">
-              <p>{{ pendingValidationHint }}</p>
-              <ul>
-                <li *ngFor="let label of pendingValidationLabels; trackBy: trackByText">{{ label }}</li>
-              </ul>
-            </div>
+              <div class="ffu-stepper-validation" *ngIf="pendingValidationLabels.length">
+                <p>{{ pendingValidationHint }}</p>
+                <ul>
+                  <li *ngFor="let label of pendingValidationLabels; trackBy: trackByText">{{ label }}</li>
+                </ul>
+              </div>
+            </ng-container>
           </mat-step>
         </mat-stepper>
       </ng-container>
@@ -366,7 +369,7 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
   }
 
   get canGoPrevious(): boolean {
-    if (!this.allowPrevious) {
+    if (!this.allowPrevious || isFormlyTimerNavigationBlocked(this.currentStep, 'previous', true)) {
       return false;
     }
     const activeIndex = this.activeStepIndex;
@@ -375,6 +378,10 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
     }
     const position = this.visibleStepIndexes.indexOf(activeIndex);
     return position > 0;
+  }
+
+  get timerBlocksNext(): boolean {
+    return isFormlyTimerNavigationBlocked(this.currentStep, 'next', true);
   }
 
   get canGoNext(): boolean {
@@ -508,9 +515,9 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
   }
 
   nextStep(): void {
-    if (this.advancing) return;
+    if (this.advancing || this.timerBlocksNext) return;
     this.refreshStepStateSnapshots();
-    if (!this.canGoNext || !this.isStepValid(this.currentStep)) {
+    if (!this.canGoNext || this.timerBlocksNext || !this.isStepValid(this.currentStep)) {
       return;
     }
 
@@ -547,7 +554,7 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
       return;
     }
 
-    const canGoBackByHeader = this.allowPrevious && requestedPosition >= 0 && requestedPosition < currentPosition;
+    const canGoBackByHeader = this.canGoPrevious && requestedPosition >= 0 && requestedPosition < currentPosition;
     if (!canGoBackByHeader) {
       this.currentStepIndex = visibleIndexes[currentPosition] ?? this.currentStepIndex;
       this.cdr.markForCheck();
@@ -585,14 +592,15 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
   }
 
   onSubmitAttempt(event: Event): void {
-    this.markCurrentStepTouched(this.currentStep);
-    if (!this.form.valid) {
-      event.preventDefault();
-      return;
-    }
+    if (!this.prepareSubmit()) event.preventDefault();
+  }
 
-    // Dispatching a submit is not a storage acknowledgement. The host reports its result.
+  private prepareSubmit(): boolean {
+    this.markCurrentStepTouched(this.currentStep);
+    if (this.timerBlocksNext || !this.form.valid) return false;
+    // The host reports whether the submitted answers were saved.
     this.completionState = this.canSaveResponses ? null : 'completed_preview_not_saved';
+    return true;
   }
 
   goBackToSurvey(): void {
@@ -606,11 +614,37 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
   readonly trackByStep = (index: number, step: FormlyFieldConfig): string =>
     `${step.id ?? step.key ?? index}`;
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef, { optional: true });
+  private timerAdvanceField?: FormlyFieldConfig;
+  private unregisterTimerAdvance?: () => void;
+
   ngDoCheck(): void {
     this.refreshStepStateSnapshots();
+    if (this.field !== this.timerAdvanceField) {
+      this.unregisterTimerAdvance?.();
+      this.timerAdvanceField = this.field;
+      this.unregisterTimerAdvance = registerFormlyTimerAdvance(this.field, () => this.advanceOnExpiry());
+    }
   }
 
-  ngOnDestroy(): void { this.cancelNextStep(); }
+  private advanceOnExpiry(): void {
+    this.cancelNextStep();
+    this.refreshStepStateSnapshots();
+    const step = this.currentStep;
+    this.markCurrentStepTouched(step);
+    if (!this.isStepValid(step) || this.timerBlocksNext) return;
+    if (!this.isLastStep) {
+      this.goNextIfAvailable();
+    } else if (this.prepareSubmit()) {
+      this.host?.nativeElement.closest('form')?.requestSubmit();
+    }
+    this.cdr.markForCheck();
+  }
+
+  ngOnDestroy(): void {
+    this.cancelNextStep();
+    this.unregisterTimerAdvance?.();
+  }
   private cancelNextStep(): void {
     if (this.nextTimer !== undefined) clearTimeout(this.nextTimer);
     this.nextTimer = undefined;
@@ -666,7 +700,7 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
 
   private goNextIfAvailable(): void {
     this.refreshStepStateSnapshots();
-    if (!this.canGoNext || !this.isStepValid(this.currentStep)) {
+    if (!this.canGoNext || this.timerBlocksNext || !this.isStepValid(this.currentStep)) {
       return;
     }
     const activeIndex = this.activeStepIndex;
