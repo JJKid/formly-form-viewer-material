@@ -1,3 +1,4 @@
+import { ViewerFormlyDateDropdownType } from './viewer-formly-date-dropdown.type';
 import { ConfigOption } from '@ngx-formly/core';
 import { ViewerFormlyCheckboxWithTextType } from './viewer-formly-checkbox-with-text.type';
 import { ViewerFormlyGenderType } from './viewer-formly-gender.type';
@@ -22,6 +23,8 @@ export function withFormlyViewerTypes(): ConfigOption {
       { name: 'question-timer', component: QuestionTimerWrapper },
     ],
     types: [
+      { name: 'date-dropdown', component: ViewerFormlyDateDropdownType },
+      { name: 'month-day', component: ViewerFormlyDateDropdownType },
       { name: 'repeat', component: ViewerFormlyRepeatType },
       { name: 'matrix', component: ViewerFormlyMatrixType, wrappers: ['viewer-form-field'] },
       { name: 'selectInline', component: ViewerFormlySelectInlineType, wrappers: ['viewer-form-field'] },
@@ -50,4 +53,6 @@ export const FORMLY_VIEWER_SUPPORTED_TYPES = [
   'toggle',
   'range',
   'datetime',
+  'date-dropdown',
+  'month-day',
 ] as const;

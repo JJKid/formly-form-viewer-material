@@ -1,3 +1,4 @@
+import type { SurveyStructureRendering } from 'survey-structure';
 import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FieldTypeConfig } from '@ngx-formly/core';
@@ -14,6 +15,8 @@ interface MultipleInputProps extends FormlyFieldProps {
   description?: string;
   inlineDescription?: string;
   subquestions?: MultipleInputRow[];
+  numericSlider?: SurveyStructureRendering['numericSlider'];
+  locale?: string;
 }
 
 @Component({
@@ -27,12 +30,24 @@ interface MultipleInputProps extends FormlyFieldProps {
 
       <div class="ffu-row" *ngFor="let row of subquestions; trackBy: trackByRow">
         <label>{{ row.label }}</label>
+        <ng-container *ngIf="props.numericSlider as slider; else textInput">
+          <input type="range" [attr.aria-label]="row.label" [disabled]="formControl.disabled || props.readonly"
+            [min]="slider.min" [max]="slider.max" [step]="slider.step"
+            [value]="getRowValue(row.code) || (slider.start ?? slider.min)"
+            (input)="updateRowValue(row.code, toText($any($event.target).value))"
+            (pointerup)="getRowValue(row.code) || (updateRowValue(row.code, toText($any($event.target).value)))" />
+          <output>{{ getRowValue(row.code) || '—' }}</output>
+          <button *ngIf="getRowValue(row.code)" type="button" [disabled]="formControl.disabled || props.readonly"
+            (click)="updateRowValue(row.code, '')" [attr.aria-label]="clearSliderLabel + ': ' + row.label">{{ clearSliderLabel }}</button>
+        </ng-container>
+        <ng-template #textInput>
         <input
           type="text"
           [disabled]="formControl.disabled"
           [value]="getRowValue(row.code)"
           (input)="updateRowValue(row.code, toText($any($event.target).value))"
         />
+        </ng-template>
       </div>
     </section>
   `,
@@ -91,6 +106,10 @@ export class ViewerFormlyMultipleInputType extends FieldType<FieldTypeConfig<Mul
 
   get descriptionText(): string {
     return this.toText(this.props?.inlineDescription ?? this.props?.description);
+  }
+
+  get clearSliderLabel(): string {
+    return this.props.locale?.startsWith('es') ? 'Borrar valor' : 'Clear value';
   }
 
   trackByRow(index: number, row: MultipleInputRow): string {

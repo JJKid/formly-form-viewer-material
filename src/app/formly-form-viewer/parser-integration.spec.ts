@@ -431,4 +431,29 @@ describe('Material viewer with published parser output', () => {
     fixture.destroy();
   }));
 
+  it('captures a recurring leap day and writes a numeric slider value after interaction', () => {
+    render([
+      { id: 'date', code: 'DATE', type: 'date', label: 'Date', dateValueType: 'month-day',
+        rendering: { dateDropdowns: true, dateFormat: 'mdy' } },
+      { id: 'slider', code: 'SLIDE', type: 'multiple-input', label: 'Slider',
+        subquestions: [{ code: 'R', label: 'Value' }], responseValidation: { numericText: true },
+        rendering: { numericSlider: { min: 0, max: 20, step: 2 } } },
+    ]);
+    const select = (index: number, value: string) => {
+      const input = fixture.nativeElement.querySelectorAll('viewer-formly-date-dropdown select')[index] as HTMLSelectElement;
+      input.value = value;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      fixture.detectChanges();
+    };
+    select(0, '2');
+    select(1, '29');
+    expect(viewer.model['DATE']).toBe('02-29');
+    expect(viewer.model['SLIDE']?.R ?? '').toBe('');
+    const range = fixture.nativeElement.querySelector('input[type="range"]') as HTMLInputElement;
+    range.value = '12';
+    range.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(viewer.model['SLIDE'].R).toBe('12');
+  });
+
 });
