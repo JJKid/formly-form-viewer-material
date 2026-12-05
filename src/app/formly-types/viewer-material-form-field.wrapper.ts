@@ -2,6 +2,7 @@ import {
   AfterViewInit,
   Component,
   ElementRef,
+  inject,
   OnDestroy,
   OnInit,
   Renderer2,
@@ -18,7 +19,7 @@ import {
   ɵdefineHiddenProp as defineHiddenProp,
 } from '@ngx-formly/core';
 import { FormlyFieldProps } from '@ngx-formly/material/form-field';
-import { MatFormField, MatFormFieldModule } from '@angular/material/form-field';
+import { MAT_FORM_FIELD_DEFAULT_OPTIONS, MatFormField, MatFormFieldModule } from '@angular/material/form-field';
 
 interface MatFormlyFieldConfig extends FormlyFieldConfig<FormlyFieldProps> {
   _formField?: ViewerMaterialFormFieldWrapper;
@@ -37,9 +38,9 @@ interface MatFormlyFieldConfig extends FormlyFieldConfig<FormlyFieldProps> {
 
     <mat-form-field
       [hideRequiredMarker]="true"
-      [floatLabel]="props.floatLabel"
-      [appearance]="props.appearance"
-      [subscriptSizing]="props.subscriptSizing"
+      [floatLabel]="props.floatLabel ?? materialDefaults?.floatLabel ?? 'auto'"
+      [appearance]="props.appearance ?? materialDefaults?.appearance ?? 'fill'"
+      [subscriptSizing]="props.subscriptSizing ?? materialDefaults?.subscriptSizing ?? 'fixed'"
       [color]="props.color ?? 'primary'"
     >
       <ng-container #fieldComponent></ng-container>
@@ -109,6 +110,8 @@ export class ViewerMaterialFormFieldWrapper
   extends FieldWrapper<MatFormlyFieldConfig>
   implements OnInit, AfterViewInit, OnDestroy
 {
+  readonly materialDefaults = inject(MAT_FORM_FIELD_DEFAULT_OPTIONS, { optional: true });
+
   @ViewChild(MatFormField, { static: true }) formField!: MatFormField;
 
   constructor(
