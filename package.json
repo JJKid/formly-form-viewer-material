@@ -1,6 +1,6 @@
 {
   "name": "formly-form-viewer-material",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Juan Jose Arroyo Rivera",
   "description": "Standalone component to render a customizable FormlyForm",
   "repository": {
@@ -32,8 +32,8 @@
   },
   "dependencies": {
     "tslib": "^2.3.0",
-    "formly-form-parser": "2.0.0",
-    "survey-structure": "3.0.0"
+    "formly-form-parser": "1.2.0",
+    "survey-structure": "2.2.0"
   },
   "devDependencies": {
     "zone.js": "~0.15.1",
