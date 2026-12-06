@@ -456,4 +456,43 @@ describe('Material viewer with published parser output', () => {
     expect(viewer.model['SLIDE'].R).toBe('12');
   });
 
+  it('keeps time-only and both date/time orders as canonical strings', () => {
+    render([
+      { id: 'clock', code: 'CLOCK', type: 'date', label: 'Clock', dateValueType: 'time' },
+      { id: 'stamp', code: 'STAMP', type: 'date', label: 'Timestamp', dateValueType: 'date-time',
+        rendering: { dateOrder: 'time-date' } },
+      { id: 'other', code: 'OTHER', type: 'date', label: 'Other', dateValueType: 'date-time' },
+    ]);
+    const inputs = [...fixture.nativeElement.querySelectorAll('viewer-formly-time input')] as HTMLInputElement[];
+    expect(inputs.map(input => input.type)).toEqual(['time', 'time', 'date', 'date', 'time']);
+    for (const [index, value] of ['13:40:27', '08:15', '2026-04-11', '2026-04-12', '16:45'].entries()) {
+      inputs[index].value = value;
+      inputs[index].dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+    }
+    expect(viewer.model['CLOCK']).toBe('13:40:27');
+    expect(viewer.model['STAMP']).toBe('2026-04-11T08:15');
+    expect(viewer.model['OTHER']).toBe('2026-04-12T16:45');
+  });
+
+  it('updates a slider bound from an earlier answer without overwriting its saved value', () => {
+    render([
+      { id: 'limit', code: 'LIMIT', type: 'number', label: 'Limit' },
+      { id: 'slider', code: 'SLIDE', type: 'multiple-input', label: 'Slider',
+        subquestions: [{ code: 'R', label: 'Value' }], responseValidation: { numericText: true },
+        rendering: { numericSlider: { min: 0, max: 100, step: 2, references: { max: [{ fieldCode: 'LIMIT' }, 2, { operator: '*' }] } } } },
+    ]);
+    const range = () => fixture.nativeElement.querySelector('input[type="range"]') as HTMLInputElement;
+    viewer.form.get('LIMIT')!.setValue(10);
+    fixture.detectChanges();
+    expect(range().max).toBe('20');
+    range().value = '12';
+    range().dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    viewer.form.get('LIMIT')!.setValue(5);
+    fixture.detectChanges();
+    expect(range().max).toBe('10');
+    expect(viewer.model['SLIDE']).toEqual({ R: '12' });
+  });
+
 });

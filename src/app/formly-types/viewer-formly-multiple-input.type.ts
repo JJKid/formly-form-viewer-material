@@ -1,5 +1,7 @@
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { resolveNumericSlider } from 'formly-form-parser';
 import type { SurveyStructureRendering } from 'survey-structure';
-import { ChangeDetectionStrategy, Component, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ChangeDetectorRef, DestroyRef, inject, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FieldTypeConfig } from '@ngx-formly/core';
 import { FieldType, FormlyFieldProps } from '@ngx-formly/material/form-field';
@@ -17,6 +19,7 @@ interface MultipleInputProps extends FormlyFieldProps {
   subquestions?: MultipleInputRow[];
   numericSlider?: SurveyStructureRendering['numericSlider'];
   locale?: string;
+  integer?: boolean;
 }
 
 @Component({
@@ -30,7 +33,7 @@ interface MultipleInputProps extends FormlyFieldProps {
 
       <div class="ffu-row" *ngFor="let row of subquestions; trackBy: trackByRow">
         <label>{{ row.label }}</label>
-        <ng-container *ngIf="props.numericSlider as slider; else textInput">
+        <ng-container *ngIf="slider as slider; else textInput">
           <input type="range" [attr.aria-label]="row.label" [disabled]="formControl.disabled || props.readonly"
             [min]="slider.min" [max]="slider.max" [step]="slider.step"
             [value]="getRowValue(row.code) || (slider.start ?? slider.min)"
@@ -83,7 +86,18 @@ interface MultipleInputProps extends FormlyFieldProps {
 export class ViewerFormlyMultipleInputType extends FieldType<FieldTypeConfig<MultipleInputProps>> implements OnInit {
   override defaultOptions = MATERIAL_WRAPPED_FIELD_DEFAULT_OPTIONS;
 
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
+
+  get slider() {
+    return resolveNumericSlider(this.props.numericSlider, this.field, this.props.integer);
+  }
+
   ngOnInit(): void {
+    if (this.props.numericSlider?.references) {
+      this.formControl.root.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe(() => this.changeDetector.markForCheck());
+    }
     const current = this.getCurrentObjectValue();
     const key = Array.isArray(this.field.key) ? this.field.key[0] : this.field.key;
     if (key !== undefined && this.model && (!Array.isArray(this.field.key) || this.field.key.length === 1)) {

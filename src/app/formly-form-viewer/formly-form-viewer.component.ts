@@ -132,6 +132,7 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
   private readonly plainRendererTypes = new Set([
     'repeat',
     'stepper',
+    'survey-time',
   ]);
   private readonly inlineDescriptionTypes = new Set([
     'matrix',
@@ -217,7 +218,7 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
   }
 
   private cloneField(field: FormlyFieldConfig, locale: string): FormlyFieldConfig {
-    const typeName = this.normalizeTypeName(typeof field.type === 'string' ? field.type : '');
+    const typeName = this.normalizeTypeName(field);
     const props = this.buildNormalizedProps(field, typeName, locale);
     const cloned: FormlyFieldConfig = {
       ...field,
@@ -382,7 +383,14 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
     return dictionaries[shortLocale] ?? dictionaries['en'];
   }
 
-  private normalizeTypeName(typeName: string): string {
+  private normalizeTypeName(field: FormlyFieldConfig): string {
+    const typeName = typeof field.type === 'string' ? field.type : '';
+    if (typeName === 'datetime' && (field.props?.type === 'time' || field.props?.type === 'datetime-local')) {
+      return 'survey-time';
+    }
+    if (typeName === 'datetime' && ['year', 'month-year'].includes(field.props?.['dateValueType'])) {
+      return 'date-dropdown';
+    }
     if (!typeName) {
       return typeName;
     }

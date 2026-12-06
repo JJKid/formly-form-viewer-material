@@ -1,3 +1,4 @@
+import { ViewerFormlyTimeType } from './viewer-formly-time.type';
 import { ViewerFormlyDateDropdownType } from './viewer-formly-date-dropdown.type';
 import { ConfigOption } from '@ngx-formly/core';
 import { ViewerFormlyCheckboxWithTextType } from './viewer-formly-checkbox-with-text.type';
@@ -36,6 +37,7 @@ export function withFormlyViewerTypes(): ConfigOption {
       { name: 'gender', component: ViewerFormlyGenderType, wrappers: ['viewer-form-field'] },
       { name: 'range', extends: 'slider' },
       { name: 'datetime', extends: 'datepicker' },
+      { name: 'survey-time', component: ViewerFormlyTimeType },
     ],
   };
 }
