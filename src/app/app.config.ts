@@ -1,4 +1,5 @@
 import { ApplicationConfig } from '@angular/core';
+import { provideNativeDateAdapter } from '@angular/material/core';
 import { provideFormlyCore } from '@ngx-formly/core';
 import { withFormlyMaterial } from '@ngx-formly/material';
 import { withFormlyViewerI18n } from './formly-types/formly-viewer-validation-messages.provider';
@@ -6,6 +7,7 @@ import { withFormlyViewerTypes } from './formly-types/formly-viewer-types.provid
 
 export const appConfig: ApplicationConfig = {
   providers: [
+    provideNativeDateAdapter(),
     provideFormlyCore([
       ...withFormlyMaterial(),
       withFormlyViewerTypes(),
