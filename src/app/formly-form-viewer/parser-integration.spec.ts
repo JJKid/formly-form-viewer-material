@@ -528,4 +528,9 @@ describe('Material viewer with published parser output', () => {
     expect(viewer.model['LIST_OTHER_value']).toBeUndefined();
   });
 
+  it('registers the default date picker for calendar dates without dropdowns', () => {
+    render([{ id: 'calendar', code: 'CALENDAR', type: 'date', label: 'Calendar', dateValueType: 'date' }]);
+    expect(fixture.nativeElement.querySelector('formly-field-mat-datepicker input')).not.toBeNull();
+  });
+
 });

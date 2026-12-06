@@ -1,6 +1,7 @@
 import { ViewerFormlyTimeType } from './viewer-formly-time.type';
 import { ViewerFormlyDateDropdownType } from './viewer-formly-date-dropdown.type';
 import { ConfigOption } from '@ngx-formly/core';
+import { withFormlyFieldDatepicker } from '@ngx-formly/material/datepicker';
 import { ViewerFormlyCheckboxWithTextType } from './viewer-formly-checkbox-with-text.type';
 import { ViewerFormlyGenderType } from './viewer-formly-gender.type';
 import { ViewerFormlyMatrixType } from './viewer-formly-matrix.type';
@@ -24,6 +25,7 @@ export function withFormlyViewerTypes(): ConfigOption {
       { name: 'question-timer', component: QuestionTimerWrapper },
     ],
     types: [
+      ...(withFormlyFieldDatepicker().types ?? []),
       { name: 'date-dropdown', component: ViewerFormlyDateDropdownType },
       { name: 'month-day', component: ViewerFormlyDateDropdownType },
       { name: 'repeat', component: ViewerFormlyRepeatType },
