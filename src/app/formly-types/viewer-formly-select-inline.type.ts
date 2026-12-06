@@ -29,6 +29,7 @@ interface SelectInlineProps extends FormlyFieldProps {
   otherResponse?: SurveyStructureOtherResponse;
   responseEncoding?: SurveyStructureResponseEncoding;
   commentWithSelection?: boolean;
+  commentResponseKey?: string;
   commentPlaceholder?: string;
 }
 
@@ -185,10 +186,10 @@ export class ViewerFormlySelectInlineType extends FieldType<FieldTypeConfig<Sele
   }
 
   get selectionCommentLabel(): string { return this.resolveLanguage() === 'es' ? 'Comentario' : 'Comment'; }
-  get selectionComment(): string { return this.toText(this.model?.[`${this.fieldKey}_comment`]); }
+  get selectionComment(): string { return this.toText(this.model?.[this.selectionCommentKey]); }
   updateSelectionComment(value: string): void {
     if (!this.fieldKey || !this.model || !this.props.commentWithSelection || this.formControl.disabled) return;
-    this.model[`${this.fieldKey}_comment`] = value;
+    this.model[this.selectionCommentKey] = value;
     this.formControl.markAsDirty();
     this.formControl.markAsTouched();
     this.formControl.updateValueAndValidity();
@@ -277,7 +278,12 @@ export class ViewerFormlySelectInlineType extends FieldType<FieldTypeConfig<Sele
     return `OPTION_${index + 1}`;
   }
 
+  private get selectionCommentKey(): string {
+    return this.props.commentResponseKey ?? `${this.fieldKey}_comment`;
+  }
+
   private resolveOtherCommentModelKey(): string | null {
+    if (!this.otherValues.length) return null;
     return this.props.otherResponse?.textResponseKey ?? (this.fieldKey ? `${this.fieldKey}_OTHER_value` : null);
   }
 

@@ -495,4 +495,37 @@ describe('Material viewer with published parser output', () => {
     expect(viewer.model['SLIDE']).toEqual({ R: '12' });
   });
 
+  it('renders LimeSurvey button-choice questions instead of leaving their controls blank', () => {
+    render([
+      { id: 'yes', code: 'Y', type: 'yes-no', label: 'Yes or no',
+        options: [{ code: 'Y', label: 'Sí' }, { code: 'N', label: 'No' }], rendering: { widget: 'button-group' } },
+      { id: 'gender', code: 'G', type: 'gender', label: 'Gender',
+        options: [{ code: 'F', label: 'Femenino' }, { code: 'M', label: 'Masculino' }],
+        rendering: { widget: 'button-group' } },
+    ]);
+    const radios = [...fixture.nativeElement.querySelectorAll('ffu-viewer-n-option-radio mat-radio-button')];
+    expect(radios.map(radio => radio.textContent?.trim())).toEqual(['Sí', 'No', 'Femenino', 'Masculino']);
+  });
+
+  it('uses native comment response keys and omits Other when a question has no Other option', () => {
+    render([
+      { id: 'list', code: 'LIST', type: 'list-with-comment', label: 'List',
+        options: [{ code: 'A', label: 'A' }], commentResponseKey: 'LIST_comment' },
+      { id: 'multiple', code: 'MULTI', type: 'multiple-choice-with-comments', label: 'Multiple',
+        options: [{ code: 'SQ01', label: 'SQ01', commentResponseKey: 'MULTI_SQ01comment' }] },
+    ]);
+    const list = fixture.nativeElement.querySelector('ffu-viewer-select-inline input[type=radio]');
+    const multi = fixture.nativeElement.querySelector('ffu-viewer-checkbox-with-text input[type=checkbox]');
+    list.click();
+    multi.click();
+    fixture.detectChanges();
+    const comment = fixture.nativeElement.querySelector('ffu-viewer-checkbox-with-text input[type=text]');
+    comment.value = 'A LimeSurvey comment';
+    comment.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(viewer.model['MULTI_SQ01comment']).toBe('A LimeSurvey comment');
+    expect(viewer.model['MULTI_SQ01_comment']).toBeUndefined();
+    expect(viewer.model['LIST_OTHER_value']).toBeUndefined();
+  });
+
 });

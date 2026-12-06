@@ -26,6 +26,7 @@ interface CheckboxWithTextProps extends FormlyFieldProps {
   viewerUi?: FormlyViewerUiMessagesDictionary;
   options?: CheckboxWithTextOption[];
   otherWithComment?: boolean;
+  commentResponseKeys?: Record<string, string>;
   otherResponse?: SurveyStructureOtherResponse;
   responseEncoding?: SurveyStructureResponseEncoding;
 }
@@ -219,7 +220,7 @@ export class ViewerFormlyCheckboxWithTextType extends FieldType<FieldTypeConfig<
   private get otherTextKey(): string { return this.props.otherResponse?.textResponseKey ?? `${this.fieldKey}_OTHER_value`; }
   private commentKey(code: string): string {
     return code === this.otherCode ? this.props.otherResponse?.commentResponseKey ?? `${this.fieldKey}_OTHER_comment`
-      : `${this.fieldKey}_${code}_comment`;
+      : this.props.commentResponseKeys?.[code] ?? `${this.fieldKey}_${code}_comment`;
   }
   isOtherOption(option: CheckboxWithTextOption, index: number): boolean { return this.resolveOptionValue(option, index) === this.otherCode; }
   get otherLabel(): string { return this.resolveLanguage() === 'es' ? 'Especifica' : 'Specify'; }
