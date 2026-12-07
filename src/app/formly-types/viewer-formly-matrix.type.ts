@@ -6,9 +6,9 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatRadioModule } from '@angular/material/radio';
 import { MATERIAL_WRAPPED_FIELD_DEFAULT_OPTIONS } from './material-wrapper-default-options';
 import type { SurveyStructureMatrix, SurveyStructureOption, SurveyStructureResponseEncoding } from 'survey-structure';
-import { encodeMatrixSelection, getMatrixResponseValue, isMatrixSelection, setMatrixResponseValue } from 'formly-form-parser';
+import { encodeMatrixSelection, getDisplayedMatrixRows, getMatrixResponseValue, getVisibleMatrixColumns, getVisibleMatrixScaleOptions, isMatrixCellVisible, isMatrixSelection, setMatrixResponseValue } from 'formly-form-parser';
 
-interface MatrixProps extends FormlyFieldProps {
+interface MatrixProps extends FormlyFieldProps, Record<string, unknown> {
   locale?: string;
   label?: string;
   description?: string;
@@ -47,17 +47,17 @@ interface MatrixProps extends FormlyFieldProps {
               <th scope="row" class="ffu-matrix-row">{{ row.label }}</th>
               <ng-container *ngFor="let scale of columns">
                 <td *ngFor="let option of scaleOptions(scale.code)">
-                  <mat-radio-button [name]="radioName(row.code, scale.code)"
+                  <mat-radio-button *ngIf="cellDisplayed(row.code, scale.code)" [name]="radioName(row.code, scale.code)"
                     [value]="option.code" [checked]="cellValue(row.code, scale.code) === option.code"
                     [aria-label]="row.label + ' — ' + scale.label + ' — ' + option.label"
-                    [disabled]="formControl.disabled" (change)="selectScaleOption(row.code, scale.code, option.code)"
+                    [disabled]="cellDisabled(row.code, scale.code)" (change)="selectScaleOption(row.code, scale.code, option.code)"
                   ></mat-radio-button>
                 </td>
                 <td *ngIf="!props.required">
-                  <mat-radio-button [name]="radioName(row.code, scale.code)" value=""
+                  <mat-radio-button *ngIf="cellDisplayed(row.code, scale.code)" [name]="radioName(row.code, scale.code)" value=""
                     [checked]="!cellValue(row.code, scale.code)"
                     [aria-label]="row.label + ' — ' + scale.label + ' — ' + noAnswerLabel"
-                    [disabled]="formControl.disabled" (change)="selectScaleOption(row.code, scale.code, '')"
+                    [disabled]="cellDisabled(row.code, scale.code)" (change)="selectScaleOption(row.code, scale.code, '')"
                   ></mat-radio-button>
                 </td>
               </ng-container>
@@ -78,6 +78,7 @@ interface MatrixProps extends FormlyFieldProps {
                 <span class="ffu-matrix-row-label" [attr.title]="row.label">{{ row.label }}</span>
               </th>
               <td *ngFor="let column of columns; trackBy: trackByOption">
+                <ng-container *ngIf="cellDisplayed(row.code, column.code)">
                 <mat-radio-button
                   *ngIf="mode === 'single'"
                   class="ffu-matrix-radio"
@@ -85,7 +86,7 @@ interface MatrixProps extends FormlyFieldProps {
                   [value]="column.code"
                   [checked]="isSelected(row.code, column.code)"
                   [aria-label]="row.label + ' — ' + column.label"
-                  [disabled]="formControl.disabled"
+                  [disabled]="cellDisabled(row.code, column.code)"
                   (change)="selectSingle(row.code, column.code)"
                 ></mat-radio-button>
 
@@ -94,15 +95,22 @@ interface MatrixProps extends FormlyFieldProps {
                   class="ffu-matrix-check"
                   [checked]="isChecked(row.code, column.code)"
                   [aria-label]="row.label + ' — ' + column.label"
-                  [disabled]="formControl.disabled"
+                  [disabled]="cellDisabled(row.code, column.code)"
                   (change)="selectMultiple(row.code, column.code, !!$event.checked)"
                 ></mat-checkbox>
-                <input *ngIf="mode === 'text' || mode === 'number'"
+                <select *ngIf="numericChoices as choices" [value]="cellValue(row.code, column.code) ?? ''"
+                  [disabled]="cellDisabled(row.code, column.code)" [attr.aria-label]="row.label + ' — ' + column.label"
+                  (change)="onNumericChoice(row.code, column.code, $event)">
+                  <option value="">{{ noAnswerLabel }}</option>
+                  <option *ngFor="let choice of choices" [value]="choice" [selected]="cellValue(row.code, column.code) === choice">{{ choice }}</option>
+                </select>
+                <input *ngIf="mode === 'text' || (mode === 'number' && !numericChoices)"
                   [type]="mode === 'number' ? 'number' : 'text'"
                   [value]="cellValue(row.code, column.code) ?? ''"
                   [attr.aria-label]="row.label + ' — ' + column.label"
                   [attr.min]="props.min" [attr.max]="props.max" [attr.step]="props.step ?? 'any'"
-                  [disabled]="formControl.disabled" (input)="onCellInput(row.code, column.code, $event)" />
+                  [disabled]="cellDisabled(row.code, column.code)" (input)="onCellInput(row.code, column.code, $event)" />
+                </ng-container>
               </td>
             </tr>
           </tbody>
@@ -216,8 +224,8 @@ export class ViewerFormlyMatrixType extends FieldType<FieldTypeConfig<MatrixProp
 
   ngOnInit(): void {
     let answer: unknown = this.formControl.value;
-    for (const row of this.rows) {
-      const columns = this.mode === 'single' ? [undefined] : this.columns.map(column => column.code);
+    for (const row of this.props.matrix?.rows ?? []) {
+      const columns = this.mode === 'single' ? [undefined] : (this.props.matrix?.columns ?? []).map(column => column.code);
       for (const columnCode of columns) {
         const flatValue = this.model?.[this.flatResponseKey(row.code, columnCode)];
         if (getMatrixResponseValue(answer, row.code, columnCode) === undefined && flatValue !== undefined) {
@@ -230,11 +238,11 @@ export class ViewerFormlyMatrixType extends FieldType<FieldTypeConfig<MatrixProp
   }
 
   get rows(): SurveyStructureOption[] {
-    return this.props.matrix?.rows ?? [];
+    return this.props.matrix ? getDisplayedMatrixRows(this.props) : [];
   }
 
   get columns(): SurveyStructureOption[] {
-    return this.props.matrix?.columns ?? [];
+    return this.props.matrix ? getVisibleMatrixColumns(this.props) : [];
   }
 
   get mode(): SurveyStructureMatrix['mode'] | undefined {
@@ -245,9 +253,26 @@ export class ViewerFormlyMatrixType extends FieldType<FieldTypeConfig<MatrixProp
     return `${this.props['locale'] ?? 'en'}`.startsWith('es') ? 'Sin respuesta' : 'No answer';
   }
 
-  scaleOptions(code: string): SurveyStructureOption[] {
+  get numericChoices(): number[] | undefined {
     const matrix = this.props.matrix;
-    return matrix?.mode === 'dual-single' ? matrix.columns.find(column => column.code === code)?.options ?? [] : [];
+    return matrix?.mode === 'number' ? matrix.numericChoices : undefined;
+  }
+
+  cellDisplayed(row: string, column: string): boolean {
+    return isMatrixCellVisible(this.props, row, column, true);
+  }
+
+  cellDisabled(row: string, column: string): boolean {
+    return this.formControl.disabled || !isMatrixCellVisible(this.props, row, column);
+  }
+
+  onNumericChoice(row: string, column: string, event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.setCellValue(row, column, value === '' ? null : Number(value));
+  }
+
+  scaleOptions(code: string): SurveyStructureOption[] {
+    return this.props.matrix ? getVisibleMatrixScaleOptions(this.props, code) : [];
   }
 
   trackByOption(index: number, option: SurveyStructureOption): string {
@@ -267,7 +292,7 @@ export class ViewerFormlyMatrixType extends FieldType<FieldTypeConfig<MatrixProp
   }
 
   selectSingle(rowCode: string, columnCode: string): void {
-    if (this.formControl.disabled || this.mode !== 'single') return;
+    if (this.mode !== 'single' || this.cellDisabled(rowCode, columnCode)) return;
     this.writeAnswer(rowCode, undefined, columnCode);
   }
 
@@ -293,7 +318,7 @@ export class ViewerFormlyMatrixType extends FieldType<FieldTypeConfig<MatrixProp
   }
 
   private setCellValue(rowCode: string, columnCode: string, value: SurveyStructureResponseEncoding['selectedValue'] | null): void {
-    if (this.formControl.disabled) return;
+    if (this.cellDisabled(rowCode, columnCode)) return;
     this.writeAnswer(rowCode, columnCode, value);
   }
 

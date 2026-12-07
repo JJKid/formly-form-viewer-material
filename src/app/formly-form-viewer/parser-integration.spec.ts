@@ -102,6 +102,38 @@ describe('Material viewer with published parser output', () => {
     expect(viewer.model['MULTI_R1']).toBeUndefined();
   });
 
+  it('keeps a filtered numeric row disabled until its source condition becomes true', () => {
+    const grid = {
+      ...matrixField('number'),
+      required: true,
+      matrix: {
+        mode: 'number',
+        filteredRows: 'disabled',
+        numericChoices: [-0.3, 0.1, 0.5, 0.9],
+        rows: [{ code: 'R1', label: 'Row 1', visibility: { condition: {
+          type: 'comparison', responseReference: { fieldCode: 'GATE' }, operator: 'equals', value: 'show',
+        } } }],
+        columns: [{ code: 'C1', label: 'Column 1' }],
+      },
+    } as SurveyStructureField;
+    render([{ id: 'gate', code: 'GATE', type: 'short-text', label: 'Gate' }, grid]);
+    const dropdown = (): HTMLSelectElement => fixture.nativeElement.querySelector('ffu-viewer-matrix select');
+    expect(dropdown().disabled).toBeTrue();
+    expect(Array.from(dropdown().options, option => option.value)).toEqual(['', '-0.3', '0.1', '0.5', '0.9']);
+    viewer.form.get('GATE')?.setValue('show');
+    fixture.detectChanges();
+    expect(dropdown().disabled).toBeFalse();
+    dropdown().value = '0.1';
+    dropdown().dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    expect(viewer.model['MATRIX']).toEqual({ R1: { C1: 0.1 } });
+    viewer.form.get('MATRIX')?.setValue({ R1: { C1: 0.2 } });
+    expect(viewer.form.get('MATRIX')?.hasError('matrixCells')).toBeTrue();
+    viewer.form.get('GATE')?.setValue('hide');
+    fixture.detectChanges();
+    expect(dropdown().disabled).toBeTrue();
+  });
+
   it('renders a single matrix and stores the selected column code', () => {
     render([matrixField('single')]);
     expect(fixture.nativeElement.querySelectorAll('mat-radio-button').length).toBe(2);
