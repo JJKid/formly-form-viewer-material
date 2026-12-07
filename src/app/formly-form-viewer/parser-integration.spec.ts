@@ -222,12 +222,15 @@ describe('Material viewer with published parser output', () => {
 
   const ranking: SurveyStructureField = {
     id: 'rank', code: 'RANK', type: 'ranking', label: 'Ranking', required: true,
+    rendering: { rankingAvailableLabel: 'Opciones del catálogo', rankingSelectedLabel: 'Orden elegido' },
     options: [{ code: 'A1', label: 'Option 1' }, { code: 'A2', label: 'Option 2' }],
     responseValidation: { minSelections: 1, maxSelections: 1 },
   };
 
   it('starts ranking unanswered and lets the user add/remove a subset with shared limits', () => {
     render([ranking]);
+    const headings = [...fixture.nativeElement.querySelectorAll('.ffu-ranking h3')].map(heading => heading.textContent.trim());
+    expect(headings).toEqual(['Opciones del catálogo', 'Orden elegido']);
     expect(viewer.model['RANK']).toBeUndefined();
     expect(viewer.form.valid).toBeFalse();
     click('.ffu-ranking-available button');

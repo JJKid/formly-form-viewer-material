@@ -19,6 +19,8 @@ interface RankingProps extends FormlyFieldProps {
   description?: string;
   inlineDescription?: string;
   show_label?: boolean;
+  rankingAvailableLabel?: string;
+  rankingSelectedLabel?: string;
   options?: RankingOption[];
 }
 
@@ -31,14 +33,14 @@ interface RankingProps extends FormlyFieldProps {
       <label class="ffu-label" *ngIf="showLabel">{{ props.label }}</label>
       <p class="ffu-description" *ngIf="descriptionText">{{ descriptionText }}</p>
 
-      <h3>{{ spanish ? 'Opciones disponibles' : 'Available items' }}</h3>
+      <h3>{{ props['rankingAvailableLabel'] || (spanish ? 'Opciones disponibles' : 'Available items') }}</h3>
       <div class="ffu-ranking-available">
         <button mat-stroked-button type="button" *ngFor="let option of availableOptions"
           [disabled]="formControl.disabled || option.disabled" (click)="addOption(option)">
           {{ option.label }} +
         </button>
       </div>
-      <h3>{{ spanish ? 'Tu orden' : 'Your ranking' }}</h3>
+      <h3>{{ props['rankingSelectedLabel'] || (spanish ? 'Tu orden' : 'Your ranking') }}</h3>
       <p *ngIf="!rankingOptions.length">{{ spanish ? 'Selecciona una opción para comenzar.' : 'Select an item to start.' }}</p>
 
       <div
