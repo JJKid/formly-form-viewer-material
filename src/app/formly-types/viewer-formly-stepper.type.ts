@@ -1,3 +1,5 @@
+import { visibleFormlySteps } from 'formly-form-parser';
+import { isStepValid, markCurrentStepTouched } from 'formly-form-parser';
 import { isFormlyTimerNavigationBlocked, registerFormlyTimerAdvance } from 'formly-form-parser';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DoCheck, ElementRef, HostListener, inject, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -568,28 +570,8 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
     }
   }
 
-  isStepValid(step: FormlyFieldConfig | null): boolean {
-    if (!step) {
-      return false;
-    }
-
-    if (step.hide) {
-      return true;
-    }
-
-    if (Array.isArray(step.fieldGroup) && step.fieldGroup.length > 0) {
-      const childrenValid = step.fieldGroup.every((child) => this.isStepValid(child));
-      // Unkeyed wrappers can contain parent/root controls from hidden/future fields.
-      if (!step.key) {
-        return childrenValid;
-      }
-      const ownControlValid = !step.formControl || step.formControl.disabled || step.formControl.valid;
-      return ownControlValid && childrenValid;
-    }
-
-    const ownControlValid = !step.formControl || step.formControl.disabled || step.formControl.valid;
-    return ownControlValid;
-  }
+  readonly isStepValid = isStepValid;
+  private readonly markCurrentStepTouched = markCurrentStepTouched;
 
   onSubmitAttempt(event: Event): void {
     if (!this.prepareSubmit()) event.preventDefault();
@@ -717,41 +699,11 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
     return this.activeStepIndexSnapshot;
   }
 
-  private hasVisibleContent(field: FormlyFieldConfig | null | undefined): boolean {
-    if (!field || field.hide) {
-      return false;
-    }
-
-    if (Array.isArray(field.fieldGroup) && field.fieldGroup.length > 0) {
-      return field.fieldGroup.some((child) => this.hasVisibleContent(child));
-    }
-
-    return true;
-  }
-
   private refreshStepStateSnapshots(): void {
-    const visibleIndexes: number[] = [];
-    this.steps.forEach((step, index) => {
-      if (this.hasVisibleContent(step)) {
-        visibleIndexes.push(index);
-      }
-    });
-
-    this.visibleStepIndexesSnapshot = visibleIndexes;
-
-    if (!visibleIndexes.length) {
-      this.activeStepIndexSnapshot = -1;
-      return;
-    }
-
-    if (visibleIndexes.includes(this.currentStepIndex)) {
-      this.activeStepIndexSnapshot = this.currentStepIndex;
-      return;
-    }
-
-    const nextVisible = visibleIndexes.find((index) => index > this.currentStepIndex);
-    this.activeStepIndexSnapshot = nextVisible ?? visibleIndexes[visibleIndexes.length - 1];
-    this.currentStepIndex = this.activeStepIndexSnapshot;
+    const { indexes, active } = visibleFormlySteps(this.steps, this.currentStepIndex);
+    this.visibleStepIndexesSnapshot = indexes;
+    this.activeStepIndexSnapshot = active;
+    if (active >= 0) this.currentStepIndex = active;
   }
 
   private collectInvalidLeafIssues(field: FormlyFieldConfig | null | undefined): StepperInvalidLeafIssue[] {
@@ -927,18 +879,5 @@ export class ViewerFormlyStepperType extends FieldType<FieldTypeConfig<StepperPr
     return errorKey;
   }
 
-  private markCurrentStepTouched(step: FormlyFieldConfig | null): void {
-    if (!step) {
-      return;
-    }
-
-    if (step.formControl) {
-      step.formControl.markAsTouched();
-    }
-
-    if (Array.isArray(step.fieldGroup)) {
-      step.fieldGroup.forEach((child) => this.markCurrentStepTouched(child));
-    }
-  }
 
 }

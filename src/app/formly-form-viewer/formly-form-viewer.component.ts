@@ -2,7 +2,7 @@ import { Component, EventEmitter, Input, OnChanges, OnInit, Output, SimpleChange
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FormlyFieldConfig, FormlyFormOptions, FormlyModule } from '@ngx-formly/core';
 import { CommonModule } from '@angular/common';
-import { buildFormlyMatrixValidators, buildFormlySelectionValidators, buildFormlyScalarValidators, removeHiddenMatrixResponses, isFormlyTimerNavigationBlocked } from 'formly-form-parser';
+import { runtimeFormlyValidators, hasFormlyStepper, removeHiddenMatrixResponses, isFormlyTimerNavigationBlocked } from 'formly-form-parser';
 import {
   DEFAULT_FORMLY_VIEWER_UI_DICTIONARIES,
   FormlyViewerUiMessagesDictionary,
@@ -187,26 +187,10 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
     }
   }
 
-  private detectStepper(fields: FormlyFieldConfig[] | null | undefined): boolean {
-    if (!Array.isArray(fields)) {
-      return false;
-    }
-
-    return fields.some((field) => {
-      if (field?.type === 'stepper') {
-        return true;
-      }
-      if (Array.isArray(field?.fieldGroup)) {
-        return this.detectStepper(field.fieldGroup);
-      }
-      return false;
-    });
-  }
-
   private rebuildEffectiveFields(): void {
     const locale = this.resolvedLocale;
     this.effectiveFields = this.withLocaleAndWrappers(this.fields, locale);
-    this.hasStepperLayout = this.detectStepper(this.effectiveFields);
+    this.hasStepperLayout = hasFormlyStepper(this.effectiveFields);
   }
 
   private withLocaleAndWrappers(fields: FormlyFieldConfig[] | null | undefined, locale: string): FormlyFieldConfig[] {
@@ -225,14 +209,7 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
       type: typeName || field.type,
       wrappers: this.resolveEffectiveWrappers(typeName, field.wrappers, !!field.props?.['questionTimer']),
       props,
-      // JSON publications retain limits in props, not executable validator functions.
-      validators: {
-        ...this.sanitizeValidatorBag(field.validators),
-        ...buildFormlySelectionValidators(props),
-        ...buildFormlyMatrixValidators(props),
-        ...buildFormlyScalarValidators(props),
-      },
-      asyncValidators: this.sanitizeValidatorBag(field.asyncValidators),
+      ...runtimeFormlyValidators(field, props),
     };
 
     if (Array.isArray(field.fieldGroup)) {
@@ -244,69 +221,6 @@ export class FormlyFormViewerComponent implements OnInit, OnChanges {
     }
 
     return cloned;
-  }
-
-  private sanitizeValidatorBag(
-    value: FormlyFieldConfig['validators'] | FormlyFieldConfig['asyncValidators'],
-  ): FormlyFieldConfig['validators'] | FormlyFieldConfig['asyncValidators'] | undefined {
-    if (!value || typeof value !== 'object') {
-      return value;
-    }
-
-    const normalized: Record<string, unknown> = {};
-    for (const [key, candidate] of Object.entries(value as Record<string, unknown>)) {
-      if (key === 'validation') {
-        const list = Array.isArray(candidate)
-          ? candidate
-            .map((item) => this.normalizeValidatorCandidate('', item))
-            .filter((item) => item != null)
-          : [];
-        if (list.length > 0) {
-          normalized['validation'] = list;
-        }
-        continue;
-      }
-
-      const normalizedCandidate = this.normalizeValidatorCandidate(key, candidate);
-      if (normalizedCandidate == null) {
-        continue;
-      }
-      normalized[key] = normalizedCandidate;
-    }
-
-    return Object.keys(normalized).length > 0
-      ? (normalized as FormlyFieldConfig['validators'] | FormlyFieldConfig['asyncValidators'])
-      : undefined;
-  }
-
-  private normalizeValidatorCandidate(name: string, candidate: unknown): unknown {
-    if (candidate == null || candidate === false) {
-      return undefined;
-    }
-
-    if (candidate === true) {
-      return name || undefined;
-    }
-
-    const candidateType = typeof candidate;
-    if (candidateType === 'string' || candidateType === 'function') {
-      return candidate;
-    }
-
-    if (candidateType !== 'object') {
-      return undefined;
-    }
-
-    if (Array.isArray(candidate)) {
-      return candidate;
-    }
-
-    const asObject = candidate as Record<string, unknown>;
-    if (asObject['name'] || asObject['expression'] || asObject['validation']) {
-      return asObject;
-    }
-
-    return name || undefined;
   }
 
   private resolveEffectiveWrappers(

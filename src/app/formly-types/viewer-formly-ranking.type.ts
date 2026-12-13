@@ -1,3 +1,4 @@
+import { rankingState, rankingCode, type RankingOption } from 'formly-form-parser';
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
@@ -5,13 +6,6 @@ import { MatButtonModule } from '@angular/material/button';
 import { FieldTypeConfig } from '@ngx-formly/core';
 import { FieldType, FormlyFieldProps } from '@ngx-formly/material/form-field';
 import { MATERIAL_WRAPPED_FIELD_DEFAULT_OPTIONS } from './material-wrapper-default-options';
-
-interface RankingOption {
-  code?: string;
-  label: string;
-  value: string;
-  disabled?: boolean;
-}
 
 interface RankingProps extends FormlyFieldProps {
   locale?: string;
@@ -168,20 +162,14 @@ export class ViewerFormlyRankingType extends FieldType<FieldTypeConfig<RankingPr
     return this.toText(this.props?.inlineDescription ?? this.props?.description);
   }
 
-  get rankingOptions(): RankingOption[] {
-    const byCode = new Map(this.optionSource.map((option) => [this.resolveOptionCode(option), option]));
-    return this.currentOrder
-      .map((code) => byCode.get(code))
-      .filter((option): option is RankingOption => !!option);
-  }
-
-  get availableOptions(): RankingOption[] {
-    return this.optionSource.filter(option => !this.currentOrder.includes(this.resolveOptionCode(option)));
-  }
+  private get ranking() { return rankingState(this.props.options, this.formControl.value); }
+  private get currentOrder() { return this.ranking.order; }
+  get rankingOptions(): RankingOption[] { return this.ranking.selected; }
+  get availableOptions(): RankingOption[] { return this.ranking.available; }
 
   addOption(option: RankingOption): void {
     if (this.formControl.disabled || option.disabled || !this.availableOptions.includes(option)) return;
-    this.syncControlValue([...this.currentOrder, this.resolveOptionCode(option)]);
+    this.syncControlValue([...this.currentOrder, rankingCode(option)]);
   }
 
   removeOption(index: number): void {
@@ -193,9 +181,7 @@ export class ViewerFormlyRankingType extends FieldType<FieldTypeConfig<RankingPr
     if (this.formControl.disabled || event.previousIndex === event.currentIndex) {
       return;
     }
-    const nextOrder = [...this.currentOrder];
-    moveItemInArray(nextOrder, event.previousIndex, event.currentIndex);
-    this.syncControlValue(nextOrder);
+    this.moveOption(event.previousIndex, event.currentIndex);
   }
 
   moveUp(index: number): void {
@@ -212,7 +198,7 @@ export class ViewerFormlyRankingType extends FieldType<FieldTypeConfig<RankingPr
     this.moveOption(index, index + 1);
   }
 
-  readonly trackByOption = (index: number, option: RankingOption): string => this.resolveOptionCode(option) || String(index);
+  readonly trackByOption = (index: number, option: RankingOption): string => rankingCode(option) || String(index);
 
   toText(value: unknown): string {
     return String(value ?? '');
@@ -229,28 +215,5 @@ export class ViewerFormlyRankingType extends FieldType<FieldTypeConfig<RankingPr
     this.formControl.markAsDirty();
     this.formControl.markAsTouched();
     this.formControl.updateValueAndValidity();
-  }
-
-  private resolveInitialOrder(): string[] {
-    const validCodes = this.optionSource
-      .map((option) => this.resolveOptionCode(option))
-      .filter((code) => !!code);
-    const currentValue = Array.isArray(this.formControl.value)
-      ? this.formControl.value.map((value: unknown) => this.toText(value).trim()).filter((value: string) => !!value)
-      : [];
-    const knownCurrent = currentValue.filter((code) => validCodes.includes(code));
-    return [...new Set(knownCurrent)];
-  }
-
-  private get optionSource(): RankingOption[] {
-    return Array.isArray(this.props.options) ? this.props.options : [];
-  }
-
-  private get currentOrder(): string[] {
-    return this.resolveInitialOrder();
-  }
-
-  private resolveOptionCode(option: RankingOption): string {
-    return this.toText(option?.code ?? option?.value).trim();
   }
 }
