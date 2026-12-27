@@ -39,14 +39,14 @@ Registre también los módulos Material base que requieran los controles utiliza
 
 | Elemento | Versión del código local en preparación |
 | --- | --- |
-| `formly-form-viewer-material` | `1.0.0` |
-| Angular | `^20.3.31` |
-| Angular CDK/Material | `^20.2.14` |
-| `@ngx-formly/core` / `@ngx-formly/material` | `^7.1.0` |
-| `formly-form-parser` | `2.0.0` |
-| `survey-structure` | `3.0.0` |
-| TypeScript | `5.9.3` |
-| `zone.js` | `~0.15.1` |
+| `formly-form-viewer-material` | `1.1.0` |
+| Angular | `^22.3.2` |
+| Angular CDK/Material | `^22.3.2` |
+| `@ngx-formly/core` / `@ngx-formly/material` | `^11.2.0` |
+| `formly-form-parser` | `1.2.0` |
+| `survey-structure` | `2.2.0` |
+| TypeScript | `6.0.3` |
+| `zone.js` | `0.16.3` |
 
 El componente publico es `FormlyFormViewerComponent` y el selector se mantiene como `formly-form-viewer`.
 
@@ -102,7 +102,7 @@ Los valores predeterminados llegan en `field.defaultValue`, como exige Formly, y
 
 ## Desarrollo
 
-Estos comandos requieren que las versiones declaradas estén disponibles en npm. Mientras se autoriza la publicación, use los archivos de paquete locales exactos para verificar la integración; no sustituya versiones anteriores ni omita la comprobación de peers.
+El manifiesto conserva las versiones npm. Clona también el repositorio privado JJKid/form-builder como carpeta hermana. El archivo de bloqueo usa sus paquetes en `../form-builder/.artifacts/packages/`. Ejecuta `npm ci` en este proyecto.
 
 ```bash
 npm ci

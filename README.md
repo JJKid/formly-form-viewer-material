@@ -39,14 +39,14 @@ Register the base Material modules required by the controls you use, including t
 
 | Component | Version prepared in local source |
 | --- | --- |
-| `formly-form-viewer-material` | `1.0.0` |
-| Angular | `^20.3.31` |
-| Angular CDK/Material | `^20.2.14` |
-| `@ngx-formly/core` / `@ngx-formly/material` | `^7.1.0` |
-| `formly-form-parser` | `2.0.0` |
-| `survey-structure` | `3.0.0` |
-| TypeScript | `5.9.3` |
-| `zone.js` | `~0.15.1` |
+| `formly-form-viewer-material` | `1.1.0` |
+| Angular | `^22.3.2` |
+| Angular CDK/Material | `^22.3.2` |
+| `@ngx-formly/core` / `@ngx-formly/material` | `^11.2.0` |
+| `formly-form-parser` | `1.2.0` |
+| `survey-structure` | `2.2.0` |
+| TypeScript | `6.0.3` |
+| `zone.js` | `0.16.3` |
 
 The public component is `FormlyFormViewerComponent` and its selector is `formly-form-viewer`.
 
@@ -102,7 +102,7 @@ Defaults arrive in `field.defaultValue`, as required by Formly, and do not repla
 
 ## Development
 
-These commands require the declared package releases to be available in npm. Until publication is approved, use the exact local release archives for integration; do not substitute older versions or bypass peer checks.
+The manifest declares npm versions. Clone the private JJKid/form-builder repository alongside this repository, then run `npm ci`. The lockfile uses the archives in `../form-builder/.artifacts/packages/`.
 
 ```bash
 npm ci
